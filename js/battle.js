@@ -796,7 +796,11 @@ RG.battle = (() => {
         if (G.attacks.some((a) => a.path.some((t) => t.x === x && t.y === y))) cls += ' trajectory';
         if (G.attacks.some((a) => a.tiles.some((t) => t.x === x && t.y === y))) cls += ' impact';
         if (G.flash[k]) cls += ' f-' + G.flash[k];
-        if (G.fire[k]) cls += ' fire';
+        if (G.fire[k]) {
+  cls += ' fire';
+  h += '<span style="position:absolute;left:3px;bottom:1px;font:700 10px system-ui;color:#ffd08a;text-shadow:0 1px 2px #000;pointer-events:none">' + G.fire[k] + '</span>';
+}
+
         if (aimTiles.some((t) => t.x === x && t.y === y)) cls += ' aim';
         if (aimInfo.path.some((t) => t.x === x && t.y === y)) cls += ' trajectory';
         if (G.p.x === x && G.p.y === y) h += '🧙<i>' + Math.max(0, G.p.hp) + '</i>' + (stTxt(G.p.st) ? '<span class="st">' + stTxt(G.p.st) + '</span>' : '');
