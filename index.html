@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Terras da Caldeira – Rogue Game</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/battle.css">
+</head>
+<body>
+  <main id="shell">
+    <header>
+      <h1>Terras da Caldeira</h1>
+      <div id="hint">WASD ou setas para mover · E para interagir</div>
+    </header>
+
+    <div id="stage">
+      <canvas id="world" width="1200" height="750"></canvas>
+      <div id="prompt"></div>
+    </div>
+
+    <div id="zoneView">
+      <div id="zoneTop">
+        <div>
+          <h2>Interior da Caldeira</h2>
+          <p>Cavernas vulcânicas · Fogo e pedra</p>
+        </div>
+        <button id="leaveZone" type="button">Voltar ao mapa</button>
+      </div>
+      <div id="nodeMap">
+        <svg id="nodeLines" viewBox="0 0 1000 500" preserveAspectRatio="none"></svg>
+      </div>
+      <div id="nodeInfo">Você está na entrada da caverna. Os caminhos próximos estão revelados.</div>
+      <div id="essenceHud">
+        <span class="essenceCount">❤️ Vida: <b id="hpCount">20</b>/20</span>
+        <b>Essências</b>
+        <span class="essenceCount">🔥 Fogo: <b id="fireCount">0</b></span>
+        <span class="essenceCount">🪨 Terra: <b id="earthCount">0</b></span>
+        <button id="craftButton" type="button" disabled>Combinar essências</button>
+        <button class="essenceAction" id="deckButton" type="button">Ver baralho</button>
+      </div>
+      <div id="craftPanel"></div>
+    </div>
+
+    <div id="battleOverlay" aria-live="polite">
+      <div id="battleApp"></div>
+    </div>
+
+    <div id="controls">
+      <div class="pad" aria-label="Controles de movimento">
+        <button class="up" data-dir="up" type="button">▲</button>
+        <button class="left" data-dir="left" type="button">◀</button>
+        <button class="down" data-dir="down" type="button">▼</button>
+        <button class="right" data-dir="right" type="button">▶</button>
+      </div>
+      <button id="interact" type="button">Interagir</button>
+    </div>
+
+    <div id="status">
+      <span>Local: <b id="location">Povoado da encosta</b></span>
+      <span>Objetivo: <b>Explorar a entrada do vulcão</b></span>
+    </div>
+  </main>
+
+  <script src="js/data/cards.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/cave.js"></script>
+  <script src="js/battle.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
