@@ -1,4 +1,4 @@
-# Terras da Caldeira – Estrutura Refatorada
+# ROGUE-STORY – Estrutura Refatorada
 
 Refatoração modular do protótipo `v12` (combate `v24`), mantendo o mesmo comportamento de jogo, mas sem `iframe`, `srcdoc` ou código JS em string escapada.
 
