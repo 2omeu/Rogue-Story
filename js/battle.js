@@ -77,6 +77,134 @@ RG.battle = (() => {
     }, 900);
   }
 
+
+  // === Sistema de VFX (sobreposto ao DOM, não some quando render() roda) ===
+  function getVfxLayer() {
+    let layer = document.getElementById('battleVfx');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'battleVfx';
+      document.body.appendChild(layer);
+    }
+    return layer;
+  }
+
+  function cellRect(x, y) {
+    if (!mountEl) return null;
+    const el = mountEl.querySelector('[data-x="' + x + '"][data-y="' + y + '"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, size: r.width };
+  }
+
+  function shakeGrid() {
+    if (!mountEl) return;
+    const grid = mountEl.querySelector('.grid');
+    if (!grid) return;
+    grid.classList.remove('shake');
+    void grid.offsetWidth;
+    grid.classList.add('shake');
+    setTimeout(() => grid.classList.remove('shake'), 300);
+  }
+
+  function spawnVfx(kind, x, y, color) {
+    const pos = cellRect(x, y);
+    if (!pos) return;
+    const layer = getVfxLayer();
+    const el = document.createElement('div');
+    el.className = 'vfx-node vfx-' + kind;
+    el.style.left = pos.cx + 'px';
+    el.style.top = pos.cy + 'px';
+    const scale = kind === 'explosion' ? 1.35 : kind === 'shield' ? 1.1 : 1.0;
+    const sz = Math.round(pos.size * scale);
+    el.style.width = sz + 'px';
+    el.style.height = sz + 'px';
+    if (color) el.style.setProperty('--vfx-c', color);
+
+    if (kind === 'slash') {
+      el.innerHTML = '<svg viewBox="0 0 64 64"><path d="M10 54 Q34 32 54 10" stroke="' + (color || '#7cf0ff') + '" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M14 50 Q34 32 50 14" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>';
+    } else if (kind === 'fire') {
+      el.textContent = '🔥';
+    }
+
+    layer.appendChild(el);
+    const ttl = kind === 'explosion' ? 540 : kind === 'fire' ? 500 : 400;
+    setTimeout(() => el.remove(), ttl);
+  }
+
+  function spawnProjectile(kind, from, to) {
+    const a = cellRect(from.x, from.y);
+    const b = cellRect(to.x, to.y);
+    if (!a || !b) return;
+    const layer = getVfxLayer();
+    const el = document.createElement('div');
+    el.className = 'vfx-node vfx-proj ' + kind;
+    el.style.left = '0px';
+    el.style.top = '0px';
+
+    if (kind === 'arrow') {
+      el.innerHTML = '<svg viewBox="0 0 36 14"><line x1="2" y1="7" x2="28" y2="7" stroke="#f5e6c8" stroke-width="2.5" stroke-linecap="round"/><polygon points="26,2 36,7 26,12" fill="#d9e4f5"/><line x1="2" y1="7" x2="8" y2="3" stroke="#ff6b57" stroke-width="2"/><line x1="2" y1="7" x2="8" y2="11" stroke="#ff6b57" stroke-width="2"/></svg>';
+    } else if (kind === 'rock') {
+      el.textContent = '🪨';
+    }
+
+    const angle = Math.atan2(b.cy - a.cy, b.cx - a.cx) * 180 / Math.PI;
+    layer.appendChild(el);
+
+    const dur = 240;
+    if (el.animate) {
+      const anim = el.animate([
+        { transform: 'translate(' + a.cx + 'px,' + a.cy + 'px) translate(-50%,-50%) rotate(' + angle + 'deg) scale(0.9)', opacity: 1 },
+        { transform: 'translate(' + b.cx + 'px,' + b.cy + 'px) translate(-50%,-50%) rotate(' + angle + 'deg) scale(1)', opacity: 1 }
+      ], { duration: dur, easing: 'ease-out', fill: 'forwards' });
+      anim.onfinish = () => el.remove();
+    } else {
+      el.remove();
+    }
+  }
+
+  function attackVfxProfile(name, meta) {
+    const n = (name || '').toLowerCase();
+    if (n.includes('erupção') || n.includes('explosão') || n.includes('bomba') || n.includes('carga') || n.includes('salva')) {
+      return { hit: 'explosion', color: '#ff6b2b', shake: true };
+    }
+    if (n.includes('magma')) {
+      return { proj: 'magma', hit: 'fire', color: '#ff6b2b', shake: true };
+    }
+    if (n.includes('labareda') || n.includes('gás')) {
+      return { hit: n.includes('gás') ? 'impact' : 'fire', color: n.includes('gás') ? '#70e07b' : '#ff8c42', shake: false };
+    }
+    if (n.includes('flecha') || n.includes('tiro') || n.includes('disparo') || meta?.line) {
+      return { proj: 'arrow', hit: 'impact', color: '#ffd166', shake: false };
+    }
+    if (n.includes('rocha') || n.includes('pedra')) {
+      return { proj: 'rock', hit: 'impact', color: '#d4b483', shake: true };
+    }
+    if (n.includes('corte') || n.includes('golpe') || n.includes('estocada') || n.includes('rasgar') || n.includes('estilhaç')) {
+      return { hit: 'slash', color: n.includes('rasgar') ? '#ff5d6c' : '#7cf0ff', shake: false };
+    }
+    if (n.includes('tremor') || n.includes('esmagar')) {
+      return { hit: 'impact', color: '#f0b93c', shake: true };
+    }
+    return { hit: 'impact', color: '#ffd166', shake: false };
+  }
+
+  function playAttackVfx(name, from, tiles, meta) {
+    if (!tiles || !tiles.length) return;
+    const p = attackVfxProfile(name, meta);
+    const target = tiles[0];
+    if (p.proj && from) {
+      spawnProjectile(p.proj, from, target);
+      setTimeout(() => {
+        tiles.forEach((t) => spawnVfx(p.hit, t.x, t.y, p.color));
+        if (p.shake) shakeGrid();
+      }, 210);
+    } else {
+      tiles.forEach((t) => spawnVfx(p.hit, t.x, t.y, p.color));
+      if (p.shake) shakeGrid();
+    }
+  }
+
   function addSt(u, st) {
     for (const k in st) {
       u.st[k] = (u.st[k] || 0) + st[k];
@@ -136,6 +264,7 @@ RG.battle = (() => {
     stepPath(x0, y0, e.x, e.y).forEach((t) => {
       if (G.fire[t.x + ',' + t.y]) {
         hurt(e, FIRE_DMG);
+        spawnVfx('fire', t.x, t.y, '#ff6b2b');
         G.log.push((who || nm(e)) + ' atravessa o fogo (-' + FIRE_DMG + ').');
       }
     });
@@ -368,6 +497,7 @@ RG.battle = (() => {
       render();
       return;
     }
+    playAttackVfx(d.n, { x: G.p.x, y: G.p.y }, tiles, { line: !!d.line });
     G.pendingPlayerAttack = {
       name: d.n, damage: d.d, speed: d.v, tiles, center: tiles[0],
       st: d.st, push: d.push, pull: d.pull, brk: d.brk,
@@ -635,6 +765,8 @@ RG.battle = (() => {
     const state = { hits: 0, total: 0, shield: G.reactionGuard, counter: G.counterPower };
 
     attacks.forEach((a) => {
+      const _src = G.foes.find((f) => f.u === a.foe);
+      playAttackVfx(a.name, _src ? { x: _src.x, y: _src.y } : null, a.line && a.path.length ? [a.path[a.path.length - 1]] : a.tiles, { line: !!a.line });
       if (a.line) {
         const first = a.path.find((t) =>
           G.foes.some((f) => f.hp > 0 && f.u !== a.foe && f.x === t.x && f.y === t.y)
@@ -734,6 +866,7 @@ RG.battle = (() => {
     G.sel = null;
     G.reactionGuard = d.block || 0;
     G.counterPower = d.counter ? d.block : 0;
+    spawnVfx('shield', G.p.x, G.p.y, d.counter ? '#ff9f43' : '#6a9bff');
     if (d.rock) barrierRock();
     G.log.push('Você usou ' + d.n + (d.rock ? ': ergue uma pedra.' : ': absorve até ' + d.block + ' de dano no total.') + (d.counter ? ' e devolve dano.' : ''));
     if (!G.attacks.length) {
@@ -796,11 +929,7 @@ RG.battle = (() => {
         if (G.attacks.some((a) => a.path.some((t) => t.x === x && t.y === y))) cls += ' trajectory';
         if (G.attacks.some((a) => a.tiles.some((t) => t.x === x && t.y === y))) cls += ' impact';
         if (G.flash[k]) cls += ' f-' + G.flash[k];
-        if (G.fire[k]) {
-  cls += ' fire';
-  h += '<span style="position:absolute;left:3px;bottom:1px;font:700 10px system-ui;color:#ffd08a;text-shadow:0 1px 2px #000;pointer-events:none">' + G.fire[k] + '</span>';
-}
-
+        if (G.fire[k]) { cls += ' fire'; h += '<span class="fireTurns">' + G.fire[k] + '</span>'; }
         if (aimTiles.some((t) => t.x === x && t.y === y)) cls += ' aim';
         if (aimInfo.path.some((t) => t.x === x && t.y === y)) cls += ' trajectory';
         if (G.p.x === x && G.p.y === y) h += '🧙<i>' + Math.max(0, G.p.hp) + '</i>' + (stTxt(G.p.st) ? '<span class="st">' + stTxt(G.p.st) + '</span>' : '');
